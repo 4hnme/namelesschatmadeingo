@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Chat</title>
+</head>
+<body>
+    <div id="login">
+        <input id="username" placeholder="Username" />
+        <input id="room" placeholder="Room" />
+        <button onclick="join()">Join</button>
+    </div>
+    <div id="chat" style="display:none;">
+        <div id="messages"></div>
+        <input id="msgInput" placeholder="Type a message..." />
+        <button onclick="sendMsg()">Send</button>
+    </div>
+    <script>
+        let ws;
+        let username, room;
+
+        function join() {
+            username = document.getElementById('username').value;
+            room = document.getElementById('room').value;
+            if (!username || !room) return;
+
+            ws = new WebSocket('ws://' + location.host + '/ws');
+            ws.onopen = () => {
+                ws.send(JSON.stringify({type: 'join', username, room}));
+            };
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'history') {
+                    document.getElementById('login').style.display = 'none';
+                    document.getElementById('chat').style.display = 'block';
+                    data.messages.forEach(msg => {
+                        addMessage(msg.username, msg.content, msg.timestamp);
+                    });
+                } else if (data.type === 'message') {
+                    addMessage(data.username, data.content, data.timestamp);
+                } else if (data.type === 'error') {
+                    alert(data.content);
+                }
+            };
+            ws.onclose = () => {
+                alert('Disconnected');
+            };
+        }
+
+        function sendMsg() {
+            const input = document.getElementById('msgInput');
+            const content = input.value;
+            if (!content) return;
+            ws.send(JSON.stringify({type: 'message', content}));
+            input.value = '';
+        }
+
+        function addMessage(user, text, ts) {
+            const div = document.createElement('div');
+            div.textContent = `[${new Date(ts).toLocaleTimeString()}] ${user}: ${text}`;
+            document.getElementById('messages').appendChild(div);
+        }
+    </script>
+</body>
+</html>
